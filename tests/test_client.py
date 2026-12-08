@@ -8,6 +8,7 @@ from collections.abc import Callable
 import aiohttp
 import pytest
 
+from custom_components.signalrgb import webpipe
 from custom_components.signalrgb.client import SignalRGBClient
 from custom_components.signalrgb.param_entity import (
     KIND_NUMBER,
@@ -202,3 +203,28 @@ async def test_failing_listener_keeps_connection(fake_signalrgb, client):
     await wait_for(lambda: client.current_effect == "Rainbow")
     await asyncio.sleep(0.1)
     assert client.connected
+
+
+async def test_heartbeat_keeps_live_connection(fake_signalrgb, monkeypatch):
+    """Pings answered by the WebPipe keep the channel open."""
+    _fake, server = fake_signalrgb
+    monkeypatch.setattr(webpipe, "HEARTBEAT", 0.1)
+    async with aiohttp.ClientSession() as session:
+        client = SignalRGBClient(session, server.host, server.port)
+        await client.connect()
+        await asyncio.sleep(0.5)
+        assert client.connected
+        await client.close()
+
+
+async def test_heartbeat_detects_dead_connection(fake_signalrgb, monkeypatch):
+    """A WebPipe that stops answering pings is dropped (and reconnect starts)."""
+    fake, server = fake_signalrgb
+    fake.answer_pings = False
+    monkeypatch.setattr(webpipe, "HEARTBEAT", 0.2)
+    async with aiohttp.ClientSession() as session:
+        client = SignalRGBClient(session, server.host, server.port)
+        await client.connect()
+        assert client.connected
+        await wait_for(lambda: not client.connected)
+        await client.close()

@@ -57,6 +57,8 @@ class FakeSignalRGB:
 
     def __init__(self) -> None:
         self.sockets: list[web.WebSocketResponse] = []
+        # False simulates a peer that silently went away: pings get no pong
+        self.answer_pings = True
         self.calls: list[tuple[str, str, list[Any]]] = []
         self.connected_signals: list[tuple[str, int]] = []
         self._params_generation = 0
@@ -210,10 +212,12 @@ class FakeSignalRGB:
     # QWebChannel protocol ------------------------------------------------------
 
     async def handle(self, request: web.Request) -> web.WebSocketResponse:
-        ws = web.WebSocketResponse()
+        ws = web.WebSocketResponse(autoping=self.answer_pings)
         await ws.prepare(request)
         self.sockets.append(ws)
         async for msg in ws:
+            if msg.type == WSMsgType.PING:
+                continue
             if msg.type != WSMsgType.TEXT:
                 break
             await self._dispatch(ws, json.loads(msg.data))

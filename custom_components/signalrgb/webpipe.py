@@ -31,6 +31,10 @@ MSG_RESPONSE = 10
 
 INIT_TIMEOUT = 60
 CALL_TIMEOUT = 10
+# Ping the WebPipe this often (seconds); no pong within half of it closes the socket.
+# Without it a connection that died silently (peer gone, no FIN) is only noticed
+# when TCP retransmissions give up, which can take a quarter of an hour.
+HEARTBEAT = 30
 
 
 class WebPipeError(Exception):
@@ -127,7 +131,9 @@ class WebPipe:
     async def connect(self) -> None:
         """Open the socket and load all published objects."""
         try:
-            self._ws = await self._session.ws_connect(self._url, max_msg_size=0, autoping=True)
+            self._ws = await self._session.ws_connect(
+                self._url, max_msg_size=0, autoping=True, heartbeat=HEARTBEAT
+            )
             await self.send({"type": MSG_INIT, "id": 0})
             async with asyncio.timeout(INIT_TIMEOUT):
                 while True:

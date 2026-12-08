@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.4] - 2026-12-08
+
+### Fixed
+
+- A WebPipe connection that died silently (SignalRGB or the relay dropped it without the
+  close reaching Home Assistant) went unnoticed until TCP gave up, up to ~16 minutes later.
+  Commands sent meanwhile were lost while the light showed the optimistic state. The
+  client now pings every 30 s and drops the connection when no pong arrives within 15 s,
+  so the reconnect loop takes over.
+
 ## [2.1.3] - 2026-10-23
 
 ### Fixed
